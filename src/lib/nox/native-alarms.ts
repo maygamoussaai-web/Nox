@@ -1,6 +1,5 @@
-import type { Alarm, Block } from "./types";
-import { fmtMin, isoDate } from "./time";
-import { nextStamp } from "./rings";
+import type { Entry } from "./types";
+import { fmtMin } from "./time";
 
 export type NativeAlarm = {
   at: number;
@@ -27,71 +26,57 @@ export function isNativeApp(): boolean {
   return typeof window !== "undefined" && typeof window.NoxNative?.syncAlarms === "function";
 }
 
-export function collectAlarms(blocks: Block[], alarms: Alarm[], nowMs: number): NativeAlarm[] {
-  const horizon = nowMs + 21 * 24 * 60 * 60 * 1000;
+export function collectAlarms(entries: Entry[], nowMs: number): NativeAlarm[] {
+  const horizon = nowMs + 14 * 24 * 60 * 60 * 1000;
   const out: NativeAlarm[] = [];
-  const cursor = new Date(nowMs);
-  for (let day = 0; day < 21; day++) {
-    const probe = new Date(cursor);
-    probe.setDate(cursor.getDate() + day);
-    probe.setHours(12, 0, 0, 0);
-    for (const alarm of alarms) {
-      if (!alarm.enabled) continue;
-      const at = nextStamp(alarm, new Date(probe.getFullYear(), probe.getMonth(), probe.getDate(), 0, 0, 0, 0));
-      if (at == null || at < nowMs - 15_000 || at > horizon) continue;
-      if (isoDate(new Date(at)) !== isoDate(probe) && day > 0) continue;
-      if (out.some((item) => item.at === at && item.title === (alarm.label || "Sonnerie"))) continue;
-      out.push({
-        at,
-        title: alarm.label || "Sonnerie",
-        body: fmtMin(alarm.minute),
-        snoozeMin: alarm.snoozeMin,
-        tone: alarm.tone,
-        vibrate: alarm.vibrate,
-      });
-    }
-  }
-  for (const block of blocks) {
-    if (block.done || block.alerts.length === 0) continue;
-    const parts = block.date.split("-");
+  for (const entry of entries) {
+    if (entry.cancelled) continue;
+    const parts = entry.date.split("-").map(Number);
     if (parts.length !== 3) continue;
-    const year = Number(parts[0]);
-    const month = Number(parts[1]);
-    const day = Number(parts[2]);
-    if (!year || !month || !day) continue;
-    const start = new Date(year, month - 1, day).getTime() + block.startMin * 60_000;
-    for (const lead of block.alerts) {
-      const at = start - lead * 60_000;
+    const [y, m, d] = parts;
+    const dayStart = new Date(y, m - 1, d).getTime();
+    for (const lead of entry.alerts) {
+      const at = dayStart + (entry.startMin - lead) * 60_000;
       if (at < nowMs - 15_000 || at > horizon) continue;
       out.push({
         at,
-        title: block.title,
-        body: lead === 0 ? `Ça commence · ${fmtMin(block.startMin)}` : `Dans ${lead} min · ${fmtMin(block.startMin)}`,
+        title: entry.title,
+        body:
+          lead === 0
+            ? `C'est l'heure · ${fmtMin(entry.startMin)}`
+            : `Dans ${lead} min · ${fmtMin(entry.startMin)}`,
         snoozeMin: 5,
         tone: "device",
         vibrate: true,
       });
+    }
+    if (entry.eve) {
+      const eveAt = dayStart - 4 * 60 * 60 * 1000;
+      if (eveAt >= nowMs - 15_000 && eveAt <= horizon) {
+        out.push({
+          at: eveAt,
+          title: "Demain",
+          body: entry.title,
+          snoozeMin: 10,
+          tone: "device",
+          vibrate: true,
+        });
+      }
     }
   }
   out.sort((a, b) => a.at - b.at);
   return out.slice(0, 64);
 }
 
-export function syncNativeAlarms(
-  blocks: Block[],
-  alarms: Alarm[],
-  sound: boolean,
-  quietStart: number | null,
-  quietEnd: number | null,
-): void {
+export function syncNativeAlarms(entries: Entry[], sound: boolean): void {
   const native = window.NoxNative;
   if (!native) return;
   native.syncAlarms(
     JSON.stringify({
       sound,
-      quietStart,
-      quietEnd,
-      alarms: collectAlarms(blocks, alarms, Date.now()),
+      quietStart: null,
+      quietEnd: null,
+      alarms: collectAlarms(entries, Date.now()),
     }),
   );
 }

@@ -3,26 +3,22 @@ import { isNativeApp } from "@/lib/nox/native-alarms";
 import { dueRing } from "@/lib/nox/rings";
 import { notify } from "@/lib/nox/sound";
 import { useNox } from "@/lib/nox/store";
-import { inQuiet } from "@/lib/nox/time";
+import type { Entry } from "@/lib/nox/types";
 
-export function AlertEngine({ now }: { now: Date }) {
-  const blocks = useNox((s) => s.blocks);
-  const alarms = useNox((s) => s.alarms);
+export function AlertEngine({ now, entries }: { now: Date; entries: Entry[] }) {
   const fired = useNox((s) => s.fired);
   const holds = useNox((s) => s.holds);
   const ring = useNox((s) => s.ring);
   const raiseRing = useNox((s) => s.raiseRing);
-  const quietStart = useNox((s) => s.quietStart);
-  const quietEnd = useNox((s) => s.quietEnd);
+  const sound = useNox((s) => s.sound);
 
   useEffect(() => {
     if (ring) return;
-    const quiet = inQuiet(now.getHours() * 60 + now.getMinutes(), quietStart, quietEnd);
-    const due = dueRing(alarms, blocks, fired, holds, now, quiet);
+    const due = dueRing(entries, fired, holds, now, sound);
     if (!due) return;
     raiseRing(due);
     if (!due.silent && !isNativeApp()) notify(due.title, due.detail);
-  }, [now, alarms, blocks, fired, holds, ring, quietStart, quietEnd, raiseRing]);
+  }, [now, entries, fired, holds, ring, sound, raiseRing]);
 
   return null;
 }

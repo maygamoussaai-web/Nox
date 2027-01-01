@@ -1,83 +1,92 @@
-import { entriesOn } from "./plan";
 import type { Entry, OneOff, Ring, Skip, Subject, Template } from "./types";
 import { addDays, fmtMin, isoDate } from "./time";
+import { entriesOn } from "./plan";
 
 const WINDOW_MS = 55_000;
 
 export function dueRing(
-  templates: Template[],
-  oneOffs: OneOff[],
-  skips: Skip[],
-  subjects: Subject[],
+  entries: Entry[],
   fired: Record<string, true>,
   holds: Record<string, number>,
   now: Date,
+  sound: boolean,
 ): Ring | null {
   const nowMs = now.getTime();
-  for (const [id, hold] of Object.entries(holds)) {
-    if (nowMs < hold || nowMs - hold > WINDOW_MS || fired[`hold:${id}:${hold}`]) continue;
+  for (const [key, hold] of Object.entries(holds)) {
+    if (nowMs < hold || nowMs - hold > WINDOW_MS) continue;
+    if (fired[`hold:${key}:${hold}`]) continue;
     return {
-      key: `hold:${id}:${hold}`,
+      key: `hold:${key}:${hold}`,
       title: "Rappel",
-      detail: "Rappel",
+      detail: "Répété",
       tone: "device",
       crescendo: false,
       vibrate: true,
       snoozeMin: 5,
-      silent: false,
+      silent: !sound,
     };
   }
+
   const today = isoDate(now);
   const abs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  const items = entriesOn(today, templates, oneOffs, skips, subjects, "hide");
-  for (const item of items) {
-    for (const lead of item.alerts) {
-      const fireAbs = (item.startMin - lead) * 60;
+
+  for (const entry of entries) {
+    if (entry.cancelled || entry.date !== today) continue;
+    for (const lead of entry.alerts) {
+      const fireAbs = (entry.startMin - lead) * 60;
       if (fireAbs < 0) continue;
       const delta = abs - fireAbs;
       if (delta < 0 || delta > 50) continue;
-      const key = `${item.id}:${lead}`;
-      if (fired[key] || (holds[key] != null && holds[key] > nowMs)) continue;
+      const key = `${entry.id}:a${lead}`;
+      if (fired[key]) continue;
+      if (holds[key] != null && holds[key] > nowMs) continue;
       return {
         key,
-        title: item.title,
-        detail: lead === 0 ? `Ça commence · ${fmtMin(item.startMin)}` : `Pars maintenant · dans ${lead} min`,
+        title: entry.title,
+        detail:
+          lead === 0
+            ? `C'est l'heure · ${fmtMin(entry.startMin)}`
+            : `Dans ${lead} min · ${fmtMin(entry.startMin)}`,
         tone: "device",
-        crescendo: lead >= 15,
+        crescendo: true,
         vibrate: true,
         snoozeMin: 5,
-        silent: false,
+        silent: !sound,
       };
     }
   }
+
+  const tomorrow = addDays(today, 1);
+  const eveHour = 20 * 3600;
+  const deltaEve = abs - eveHour;
+  if (deltaEve >= 0 && deltaEve <= 50) {
+    const tomorrowEntries = entries.filter((e) => e.date === tomorrow && !e.cancelled && e.eve);
+    if (tomorrowEntries.length) {
+      const key = `eve:${tomorrow}`;
+      if (!fired[key]) {
+        return {
+          key,
+          title: "Demain",
+          detail: `${tomorrowEntries.length} créneau${tomorrowEntries.length > 1 ? "x" : ""}`,
+          tone: "device",
+          crescendo: false,
+          vibrate: true,
+          snoozeMin: 10,
+          silent: !sound,
+        };
+      }
+    }
+  }
+
   return null;
 }
 
-export function dueDigest(
+export function collectDayEntries(
+  date: string,
   templates: Template[],
   oneOffs: OneOff[],
   skips: Skip[],
   subjects: Subject[],
-  eveMinute: number,
-  fired: Record<string, true>,
-  now: Date,
-): { key: string; title: string; body: string } | null {
-  const abs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  const fireAbs = eveMinute * 60;
-  const delta = abs - fireAbs;
-  if (delta < 0 || delta > 50) return null;
-  const tomorrow = addDays(isoDate(now), 1);
-  const key = `eve:${tomorrow}`;
-  if (fired[key]) return null;
-  const items = entriesOn(tomorrow, templates, oneOffs, skips, subjects, "hide").filter((item) => item.eve);
-  if (items.length === 0) return null;
-  const body = items
-    .slice(0, 4)
-    .map((item) => `${fmtMin(item.startMin)} ${item.title}`)
-    .join(" · ");
-  return { key, title: items.length > 1 ? `Demain · ${items.length} choses` : `Demain · ${items[0].title}`, body };
-}
-
-export function nextEntry(items: Entry[], minute: number): Entry | undefined {
-  return items.find((item) => !item.cancelled && item.endMin > minute);
+): Entry[] {
+  return entriesOn(date, templates, oneOffs, skips, subjects, "hide");
 }
