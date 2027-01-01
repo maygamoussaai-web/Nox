@@ -1,116 +1,83 @@
-import type { Alarm, Block, Ring, ToneId } from "./types";
-import { fmtMin, isoDate, weekdayMon0 } from "./time";
+import { entriesOn } from "./plan";
+import type { Entry, OneOff, Ring, Skip, Subject, Template } from "./types";
+import { addDays, fmtMin, isoDate } from "./time";
 
 const WINDOW_MS = 55_000;
 
-export function isTone(value: string): value is ToneId {
-  return value === "device" || value === "cloche" || value === "pouls" || value === "bois" || value === "brume";
-}
-
-export function nextStamp(alarm: Alarm, from: Date): number | null {
-  if (!alarm.enabled) return null;
-  const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  for (let day = 0; day < 8; day++) {
-    const date = new Date(start);
-    date.setDate(start.getDate() + day);
-    const iso = isoDate(date);
-    if (alarm.weekdays.length > 0 && !alarm.weekdays.includes(weekdayMon0(iso))) continue;
-    const at = date.getTime() + alarm.minute * 60_000;
-    if (at >= from.getTime() - 5_000) return at;
-    if (alarm.weekdays.length === 0) continue;
-  }
-  return null;
-}
-
-export function upcomingAlarms(alarms: Alarm[], from: Date, limit = 3): { alarm: Alarm; at: number }[] {
-  return alarms
-    .map((alarm) => ({ alarm, at: nextStamp(alarm, from) }))
-    .filter((item): item is { alarm: Alarm; at: number } => item.at != null)
-    .sort((a, b) => a.at - b.at)
-    .slice(0, limit);
-}
-
 export function dueRing(
-  alarms: Alarm[],
-  blocks: Block[],
+  templates: Template[],
+  oneOffs: OneOff[],
+  skips: Skip[],
+  subjects: Subject[],
   fired: Record<string, true>,
   holds: Record<string, number>,
   now: Date,
-  quiet: boolean,
 ): Ring | null {
   const nowMs = now.getTime();
   for (const [id, hold] of Object.entries(holds)) {
-    if (nowMs < hold || nowMs - hold > WINDOW_MS) continue;
-    const key = `hold:${id}:${hold}`;
-    if (fired[key]) continue;
-    const alarm = alarms.find((item) => item.id === id);
-    if (alarm) {
-      return {
-        key,
-        title: alarm.label || "Sonnerie",
-        detail: "Rappel",
-        tone: alarm.tone,
-        crescendo: false,
-        vibrate: alarm.vibrate,
-        snoozeMin: alarm.snoozeMin,
-        silent: false,
-        alarmId: alarm.id,
-      };
-    }
-    const block = blocks.find((item) => id.startsWith(item.id));
+    if (nowMs < hold || nowMs - hold > WINDOW_MS || fired[`hold:${id}:${hold}`]) continue;
     return {
-      key,
-      title: block?.title || "Sonnerie",
+      key: `hold:${id}:${hold}`,
+      title: "Rappel",
       detail: "Rappel",
       tone: "device",
       crescendo: false,
       vibrate: true,
       snoozeMin: 5,
-      silent: quiet,
-    };
-  }
-  for (const alarm of alarms) {
-    if (!alarm.enabled) continue;
-    const at = nextStamp(alarm, new Date(nowMs - WINDOW_MS));
-    if (at == null || nowMs < at || nowMs - at > WINDOW_MS) continue;
-    const key = `${alarm.id}:${isoDate(new Date(at))}:${alarm.minute}`;
-    if (fired[key]) continue;
-    return {
-      key,
-      title: alarm.label || "Sonnerie",
-      detail: fmtMin(alarm.minute),
-      tone: alarm.tone,
-      crescendo: alarm.crescendo,
-      vibrate: alarm.vibrate,
-      snoozeMin: alarm.snoozeMin,
       silent: false,
-      alarmId: alarm.id,
     };
   }
-
   const today = isoDate(now);
   const abs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  for (const block of blocks) {
-    if (block.date !== today || block.done) continue;
-    for (const lead of block.alerts) {
-      const fireAbs = (block.startMin - lead) * 60;
+  const items = entriesOn(today, templates, oneOffs, skips, subjects, "hide");
+  for (const item of items) {
+    for (const lead of item.alerts) {
+      const fireAbs = (item.startMin - lead) * 60;
       if (fireAbs < 0) continue;
       const delta = abs - fireAbs;
       if (delta < 0 || delta > 50) continue;
-      const key = `${block.id}:${lead}`;
-      if (fired[key]) continue;
-      if (holds[key] != null && holds[key] > nowMs) continue;
+      const key = `${item.id}:${lead}`;
+      if (fired[key] || (holds[key] != null && holds[key] > nowMs)) continue;
       return {
         key,
-        title: block.title,
-        detail: lead === 0 ? `Ça commence · ${fmtMin(block.startMin)}` : `Dans ${lead} min · ${fmtMin(block.startMin)}`,
+        title: item.title,
+        detail: lead === 0 ? `Ça commence · ${fmtMin(item.startMin)}` : `Pars maintenant · dans ${lead} min`,
         tone: "device",
-        crescendo: true,
+        crescendo: lead >= 15,
         vibrate: true,
         snoozeMin: 5,
-        silent: quiet,
+        silent: false,
       };
     }
   }
   return null;
+}
+
+export function dueDigest(
+  templates: Template[],
+  oneOffs: OneOff[],
+  skips: Skip[],
+  subjects: Subject[],
+  eveMinute: number,
+  fired: Record<string, true>,
+  now: Date,
+): { key: string; title: string; body: string } | null {
+  const abs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  const fireAbs = eveMinute * 60;
+  const delta = abs - fireAbs;
+  if (delta < 0 || delta > 50) return null;
+  const tomorrow = addDays(isoDate(now), 1);
+  const key = `eve:${tomorrow}`;
+  if (fired[key]) return null;
+  const items = entriesOn(tomorrow, templates, oneOffs, skips, subjects, "hide").filter((item) => item.eve);
+  if (items.length === 0) return null;
+  const body = items
+    .slice(0, 4)
+    .map((item) => `${fmtMin(item.startMin)} ${item.title}`)
+    .join(" · ");
+  return { key, title: items.length > 1 ? `Demain · ${items.length} choses` : `Demain · ${items[0].title}`, body };
+}
+
+export function nextEntry(items: Entry[], minute: number): Entry | undefined {
+  return items.find((item) => !item.cancelled && item.endMin > minute);
 }
