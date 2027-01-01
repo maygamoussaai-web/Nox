@@ -68,11 +68,13 @@ export type Entry = {
   cancelled: boolean;
 };
 
+export type ToneId = "device" | "cloche" | "pouls" | "bois" | "brume";
+
 export type Ring = {
   key: string;
   title: string;
   detail: string;
-  tone: "device";
+  tone: ToneId;
   crescendo: boolean;
   vibrate: boolean;
   snoozeMin: number;
