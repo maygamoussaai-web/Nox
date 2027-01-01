@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "app.nox.agenda.app-release-12:/drawable_ic_stat.xml.flat",
+        "source": "app.nox.agenda.app-main-13:/drawable/ic_stat.xml"
+    },
+    {
+        "merged": "app.nox.agenda.app-release-12:/drawable_ic_launcher_fg.xml.flat",
+        "source": "app.nox.agenda.app-main-13:/drawable/ic_launcher_fg.xml"
+    },
+    {
+        "merged": "app.nox.agenda.app-release-12:/drawable_ic_launcher.xml.flat",
+        "source": "app.nox.agenda.app-main-13:/drawable/ic_launcher.xml"
+    }
+]

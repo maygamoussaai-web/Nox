@@ -1,0 +1,12 @@
+R_DEF: Internal format may change without notice
+local
+color bone
+color ember
+color nox_void
+drawable ic_launcher
+drawable ic_launcher_fg
+drawable ic_stat
+string app_name
+string channel_name
+string channel_quiet
+style Theme.Nox

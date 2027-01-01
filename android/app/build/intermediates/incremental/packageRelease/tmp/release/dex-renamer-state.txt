@@ -1,0 +1,4 @@
+#Fri Jan 01 15:23:17 UTC 2027
+base.0=/workspace/android/app/build/intermediates/dex/release/mergeDexRelease/classes.dex
+renamed.0=classes.dex
+path.0=classes.dex

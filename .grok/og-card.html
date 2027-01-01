@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    @font-face {
+      font-family: "Bodoni Moda";
+      src: url("fonts/BodoniModa.ttf") format("truetype");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1200px;
+      height: 630px;
+      overflow: hidden;
+      background: #070706;
+    }
+    .card {
+      position: relative;
+      width: 1200px;
+      height: 630px;
+      background:
+        radial-gradient(ellipse 78% 92% at 50% 48%, #161411 0%, #0d0c0a 42%, #070706 74%);
+    }
+    svg.dial {
+      position: absolute;
+      inset: 0;
+      width: 1200px;
+      height: 630px;
+      display: block;
+    }
+    .word {
+      position: absolute;
+      left: 50%;
+      top: 44%;
+      transform: translate(-50%, -58%);
+      margin: 0;
+      padding: 0;
+      font-family: "Bodoni Moda", "Liberation Serif", serif;
+      font-weight: 500;
+      font-variation-settings: "opsz" 144, "wght" 500;
+      font-size: 168px;
+      line-height: 0.8;
+      letter-spacing: 0.18em;
+      color: #F3EFE6;
+      text-indent: 0.18em;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <svg class="dial" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g id="ticks" fill="none" stroke="#F3EFE6" stroke-linecap="round"></g>
+      <circle cx="600" cy="315" r="286" fill="none" stroke="#F3EFE6" stroke-width="1.25" opacity="0.78"/>
+      <circle cx="600" cy="315" r="266" fill="none" stroke="#F3EFE6" stroke-width="0.7" opacity="0.32"/>
+      <g id="thread"></g>
+    </svg>
+    <p class="word">Nox</p>
+  </div>
+  <script>
+    const g = document.getElementById("ticks");
+    const cx = 600, cy = 315, r = 286;
+    for (let i = 0; i < 60; i++) {
+      const hour = i % 5 === 0;
+      const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      const inner = r - (hour ? 16 : 7);
+      const x1 = cx + Math.cos(a) * inner;
+      const y1 = cy + Math.sin(a) * inner;
+      const x2 = cx + Math.cos(a) * r;
+      const y2 = cy + Math.sin(a) * r;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", x1.toFixed(2));
+      line.setAttribute("y1", y1.toFixed(2));
+      line.setAttribute("x2", x2.toFixed(2));
+      line.setAttribute("y2", y2.toFixed(2));
+      line.setAttribute("stroke-width", hour ? "2" : "1.05");
+      line.setAttribute("opacity", hour ? "0.95" : "0.45");
+      g.appendChild(line);
+    }
+
+    // Ember thread: a hand in the lower bowl, clear of the word.
+    const thread = document.getElementById("thread");
+    const x1 = 600, y1 = 392;
+    const ang = 32 * Math.PI / 180;
+    const len = 168;
+    const x2 = x1 + Math.cos(ang) * len;
+    const y2 = y1 + Math.sin(ang) * len;
+    for (const [width, opacity] of [[8, 0.16], [2.8, 1]]) {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2.toFixed(2));
+      line.setAttribute("y2", y2.toFixed(2));
+      line.setAttribute("stroke", "#E4A15A");
+      line.setAttribute("stroke-width", width);
+      line.setAttribute("stroke-linecap", "round");
+      line.setAttribute("opacity", opacity);
+      thread.appendChild(line);
+    }
+    const pinion = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    pinion.setAttribute("cx", x1);
+    pinion.setAttribute("cy", y1);
+    pinion.setAttribute("r", "3.2");
+    pinion.setAttribute("fill", "#E4A15A");
+    thread.appendChild(pinion);
+  </script>
+</body>
+</html>

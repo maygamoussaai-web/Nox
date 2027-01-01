@@ -1,0 +1,41 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Nox",
+      "hasCanvas": false,
+      "bodyTextLen": 518,
+      "bodyTextHash": "10335b72bb5ca611fe93fdcc82b0fd4cf1bc45a65dae5a7a09e545b6739d060a",
+      "bodyTextPrefix": "Nox AGENDA NOCTURNE Maintenant Semaine Rituels Tout reste sur ce",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/nox-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Nox",
+      "hasCanvas": false,
+      "bodyTextLen": 342,
+      "bodyTextHash": "2a15193f87c661b2edfed488ed6f6c9be1732f2d78479c27a540a565d0b45a59",
+      "bodyTextPrefix": "Nox MARDI 1 DÉCEMBRE La nuit est là 23:24 33 La journée se refer",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/nox-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/nox-built.json",
+  "divergesFromBaseline": true,
+  "baselineReasons": [
+    "desktop: body text changed (21 -> 518 chars, hash mismatch)",
+    "mobile: body text replaced (similar length, page start changed)"
+  ]
+}

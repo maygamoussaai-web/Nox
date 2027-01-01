@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Nox",
+      "hasCanvas": false,
+      "bodyTextLen": 21,
+      "bodyTextHash": "3ce8ee9a9825a5c0397213dc89ba8cba5fc9f30e85afceb7251645328bf13434",
+      "bodyTextPrefix": "Nox AGENDA HORS LIGNE",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/nox-live.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Nox",
+      "hasCanvas": false,
+      "bodyTextLen": 342,
+      "bodyTextHash": "bb7efc3c7a4e58e043042e0f1d68a145d13b7d5ef125cf554a03448142b5b729",
+      "bodyTextPrefix": "Nox MARDI 1 DÉCEMBRE La nuit est là 23:23 40 La journée se refer",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/nox-live-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/nox-live.json"
+}
