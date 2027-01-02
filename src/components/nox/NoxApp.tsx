@@ -1,47 +1,38 @@
-import { useEffect, useState } from "react";
-import { AlarmClock, CalendarRange, Clock, Repeat, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BookOpen, CalendarDays, CalendarRange, Settings2, Sun } from "lucide-react";
 import { unlockSound } from "@/lib/nox/sound";
 import { useNox } from "@/lib/nox/store";
 import { syncNativeAlarms } from "@/lib/nox/native-alarms";
 import type { View } from "@/lib/nox/types";
-import { isoDate } from "@/lib/nox/time";
+import { addDays, isoDate, weekDates } from "@/lib/nox/time";
+import { entriesOn } from "@/lib/nox/plan";
 import { AlertEngine } from "./AlertEngine";
 import { AlarmStage } from "./AlarmStage";
-import { AlarmsView } from "./AlarmsView";
-import { Atelier } from "./Atelier";
-import { Composer } from "./Composer";
-import { iconBtn } from "./classes";
-import { NowView } from "./NowView";
-import { RitualsView } from "./RitualsView";
-import { Veille } from "./Veille";
+import { BaseView } from "./BaseView";
+import { DayView } from "./DayView";
+import { EditorSheet } from "./EditorSheet";
+import { SettingsSheet } from "./SettingsSheet";
 import { WeekView } from "./WeekView";
+import { iconBtn } from "./classes";
 
-const NAV: { id: View; label: string; icon: typeof Clock }[] = [
-  { id: "now", label: "Heure", icon: Clock },
+const NAV: { id: View; label: string; icon: typeof Sun }[] = [
   { id: "week", label: "Semaine", icon: CalendarRange },
-  { id: "alarms", label: "Sonneries", icon: AlarmClock },
-  { id: "rituals", label: "Rites", icon: Repeat },
+  { id: "day", label: "Jour", icon: Sun },
+  { id: "base", label: "Base", icon: BookOpen },
 ];
-
-const VIEW_LABEL: Record<View, string> = {
-  now: "Heure",
-  week: "Semaine",
-  alarms: "Sonneries",
-  rituals: "Rites",
-};
 
 export function NoxApp() {
   const hydrated = useNox((s) => s.hydrated);
   const view = useNox((s) => s.view);
   const setView = useNox((s) => s.setView);
-  const selected = useNox((s) => s.selected);
-  const openComposer = useNox((s) => s.openComposer);
-  const setAtelier = useNox((s) => s.setAtelier);
-  const blocks = useNox((s) => s.blocks);
-  const alarms = useNox((s) => s.alarms);
+  const setSettings = useNox((s) => s.setSettings);
+  const templates = useNox((s) => s.templates);
+  const oneOffs = useNox((s) => s.oneOffs);
+  const skips = useNox((s) => s.skips);
+  const subjects = useNox((s) => s.subjects);
   const sound = useNox((s) => s.sound);
-  const quietStart = useNox((s) => s.quietStart);
-  const quietEnd = useNox((s) => s.quietEnd);
+  const anchor = useNox((s) => s.anchor);
+  const selected = useNox((s) => s.selected);
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -51,7 +42,7 @@ export function NoxApp() {
       done = true;
       try {
         const state = useNox.getState();
-        if (!state.seeded || !Array.isArray(state.blocks) || !Array.isArray(state.rituals) || !Array.isArray(state.alarms)) {
+        if (!Array.isArray(state.subjects) || !Array.isArray(state.templates) || !Array.isArray(state.oneOffs)) {
           state.blankSlate();
         }
         const next = useNox.getState();
@@ -68,10 +59,17 @@ export function NoxApp() {
     return () => unsub();
   }, []);
 
+  const horizonEntries = useMemo(() => {
+    if (!hydrated) return [];
+    const start = weekDates(anchor || isoDate(new Date()))[0];
+    const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
+    return days.flatMap((date) => entriesOn(date, templates, oneOffs, skips, subjects, "hide"));
+  }, [hydrated, anchor, templates, oneOffs, skips, subjects]);
+
   useEffect(() => {
     if (!hydrated) return;
-    syncNativeAlarms(blocks, alarms, sound, quietStart, quietEnd);
-  }, [hydrated, blocks, alarms, sound, quietStart, quietEnd]);
+    syncNativeAlarms(horizonEntries, sound);
+  }, [hydrated, horizonEntries, sound]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -86,20 +84,6 @@ export function NoxApp() {
     return () => window.removeEventListener("pointerdown", onPointer);
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select")) return;
-      if (event.key.toLowerCase() === "n") {
-        event.preventDefault();
-        openComposer({ mode: "block", date: selected || isoDate(new Date()) });
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openComposer, selected]);
-
   return (
     <div className="min-h-dvh bg-void text-bone">
       <div className="grain" aria-hidden="true" />
@@ -109,7 +93,7 @@ export function NoxApp() {
         <div className="md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
           <aside className="sticky top-0 hidden h-dvh flex-col border-r border-bone/10 px-5 py-6 md:flex">
             <p className="font-serif text-4xl italic">Nox</p>
-            <p className="mt-1 text-xs tracking-widest text-mist uppercase">Agenda nocturne</p>
+            <p className="mt-1 text-xs tracking-widest text-mist uppercase">Emploi du temps</p>
             <nav className="mt-10 flex flex-col gap-1" aria-label="Sections">
               {NAV.map((item) => {
                 const Icon = item.icon;
@@ -118,7 +102,6 @@ export function NoxApp() {
                   <button
                     key={item.id}
                     type="button"
-                    data-testid={`nav-${item.id}`}
                     onClick={() => setView(item.id)}
                     className={`flex h-12 items-center gap-3 rounded-full px-3 text-left text-sm ${
                       active ? "bg-ink text-bone" : "text-mist"
@@ -130,27 +113,28 @@ export function NoxApp() {
                 );
               })}
             </nav>
-            <p className="mt-auto text-sm leading-relaxed text-mist">Tout reste sur cet appareil. Aucun compte, aucun nuage.</p>
+            <p className="mt-auto text-sm leading-relaxed text-mist">
+              Cours, activités, alertes. Tout reste sur cet appareil.
+            </p>
           </aside>
           <div className="min-w-0">
             <header className="flex items-center justify-between px-5 py-4 md:px-8">
               <p className="font-serif text-2xl italic md:hidden">Nox</p>
               <p className="hidden text-xs tracking-widest text-mist uppercase md:block">
-                {VIEW_LABEL[view]}
+                {view === "week" ? "Semaine" : view === "day" ? "Jour" : "Base"}
               </p>
-              <button type="button" className={iconBtn} aria-label="Ouvrir l'atelier" onClick={() => setAtelier(true)}>
-                <SlidersHorizontal className="size-5" strokeWidth={1.5} />
+              <button type="button" className={iconBtn} aria-label="Réglages" onClick={() => setSettings(true)}>
+                <Settings2 className="size-5" strokeWidth={1.5} />
               </button>
             </header>
             <main className="pad-nav px-5 md:px-8">
-              {view === "now" ? <NowView now={now} /> : null}
               {view === "week" ? <WeekView now={now} /> : null}
-              {view === "alarms" ? <AlarmsView now={now} /> : null}
-              {view === "rituals" ? <RitualsView /> : null}
+              {view === "day" ? <DayView now={now} /> : null}
+              {view === "base" ? <BaseView /> : null}
             </main>
           </div>
           <nav className="nav-bar fixed inset-x-0 bottom-0 z-30 border-t border-bone/10 bg-ink md:hidden" aria-label="Sections">
-            <div className="grid grid-cols-4">
+            <div className="grid grid-cols-3">
               {NAV.map((item) => {
                 const Icon = item.icon;
                 const active = view === item.id;
@@ -158,9 +142,10 @@ export function NoxApp() {
                   <button
                     key={item.id}
                     type="button"
-                    data-testid={`nav-${item.id}`}
                     onClick={() => setView(item.id)}
-                    className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs ${active ? "text-bone" : "text-mist"}`}
+                    className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs ${
+                      active ? "text-bone" : "text-mist"
+                    }`}
                   >
                     <Icon className={`size-5 ${active ? "text-ember" : ""}`} strokeWidth={1.5} />
                     {item.label}
@@ -169,10 +154,9 @@ export function NoxApp() {
               })}
             </div>
           </nav>
-          <Composer />
-          <Atelier />
-          <Veille now={now} />
-          <AlertEngine now={now} />
+          <EditorSheet />
+          <SettingsSheet />
+          <AlertEngine now={now} entries={horizonEntries} />
           <AlarmStage />
         </div>
       )}
@@ -184,7 +168,7 @@ function Boot() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center">
       <p className="font-serif text-5xl italic">Nox</p>
-      <p className="mt-3 text-xs tracking-widest text-mist uppercase">Agenda hors ligne</p>
+      <p className="mt-3 text-xs tracking-widest text-mist uppercase">Emploi du temps</p>
     </div>
   );
 }

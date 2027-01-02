@@ -28,7 +28,7 @@ export function AlarmStage() {
         <span />
       </div>
       <p className="text-xs tracking-widest text-ember uppercase">{ring.silent ? "Silencieuse" : "Sonnerie"}</p>
-      <p className="alarm-time font-serif tabular-nums">{ring.detail === "Rappel" ? ring.detail : ring.detail}</p>
+      <p className="alarm-time font-serif tabular-nums">{ring.detail}</p>
       <h1 className="mt-2 max-w-xl text-center font-serif text-4xl italic md:text-6xl">{ring.title}</h1>
       <p className="mt-3 text-sm text-mist">{ring.crescendo && !ring.silent ? "Le son monte, comme un réveil." : "Ça sonne jusqu’à ce que tu l’arrêtes."}</p>
       <div className="mt-12 flex w-full max-w-md flex-col gap-3">
